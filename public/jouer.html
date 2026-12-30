@@ -13,6 +13,7 @@
 <body>
 <div id="app"><div id="menu" class="pile"></div><div id="jeu" class="pile" hidden><div class="fenetre"><div id="carte"></div></div><div class="outils"><button class="loupe">Agrandir la carte</button></div><div class="commande" id="panneau"></div><div id="regles"></div></div></div><div id="toi" class="annonce" style="--c:#ffc94d;position:fixed" hidden><b>À toi de jouer !</b></div><div id="msg" role="alert" hidden></div>
 <script type="module">
+import '/eveil.js';
 import * as G from '/jeu.js';
 import { $, esc, codeURL, connecter } from '/commun.js';
 import { blason, creerCarteVue, choixCartes } from '/dessin.js';
@@ -45,13 +46,13 @@ $('#regles').innerHTML = REGLES;
 $('.loupe').onclick = e => { const f = $('.fenetre'), z = f.classList.toggle('zoom'); e.target.textContent = z ? 'Voir toute la carte' : 'Agrandir la carte'; if (z) f.scrollTo(f.clientWidth / 2, f.clientHeight / 2); };
 function inscription() {
   const nom = $('#nom')?.value || '', focus = document.activeElement?.id === 'nom'; if (mai < 0 || prises.includes(mai)) mai = G.EQUIPAGES.findIndex((_, i) => !prises.includes(i));
-  menu.innerHTML = `<h1>Qui monte à bord ?</h1><input id="nom" maxlength="12" placeholder="Ton prénom" aria-label="Ton prénom" autocomplete="off" value="${esc(nom)}"><div class="maisons">${G.EQUIPAGES.map((m, i) => `<button data-i="${i}" class="${i === mai ? 'actif' : ''}" ${prises.includes(i) ? 'disabled' : ''}>${blason(i)}${m.n}</button>`).join('')}</div><button class="fort" id="ok">Embarquer</button>${REGLES}`;
+  menu.innerHTML = `<h1>Qui monte à bord ?</h1><input id="nom" maxlength="12" placeholder="Ton prénom" aria-label="Ton prénom" autocomplete="off" value="${esc(nom)}"><div class="maisons">${G.EQUIPAGES.map((m, i) => `<button data-i="${i}" class="${i === mai ? 'actif' : ''}" ${prises.includes(i) ? 'disabled' : ''}>${blason(i)}${m.n}</button>`).join('')}</div><button class="fort" id="ok">Embarquer</button><a href="/tuto" target="_blank">Apprendre à jouer (s'ouvre à part)</a>${REGLES}`;
   if (focus) $('#nom').focus();
   menu.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { mai = +b.dataset.i; inscription(); });
   $('#ok').onclick = () => { const n = $('#nom').value.trim(); if (!n) { alerte('Écris ton prénom'); return $('#nom').focus(); } env({ t: 'rejoindre', jeton, nom: n, mai }); };
 }
 function attendre() {
-  menu.innerHTML = `<h1>L'équipage se forme</h1><ul class="panneau salon">${g.joueurs.map((p, i) => `<li>${blason(p.mai)}<b>${esc(p.nom)}</b>${p.bot ? `<button data-j="${i}">Retirer</button>` : ''}</li>`).join('')}</ul><button id="bot" ${g.joueurs.length >= 6 ? 'disabled' : ''}>Ajouter un adversaire ordinateur</button><h2>Choisis la carte</h2>${choixCartes(g.monde)}<div class="durees">${Object.entries(G.DUREES).map(([v, m]) => `<button data-v="${v}" class="${+v === g.but ? 'actif' : ''}">${m}<small>${v} points</small></button>`).join('')}</div><button class="fort" id="go" ${g.monde ? '' : 'disabled'}>${g.monde ? 'Commencer la partie' : 'Choisis d\'abord une carte'}</button>${REGLES}`;
+  menu.innerHTML = `<h1>L'équipage se forme</h1><ul class="panneau salon">${g.joueurs.map((p, i) => `<li>${blason(p.mai)}<b>${esc(p.nom)}</b>${p.bot ? `<button data-j="${i}">Retirer</button>` : ''}</li>`).join('')}</ul><button id="bot" ${g.joueurs.length >= 6 ? 'disabled' : ''}>Ajouter un adversaire ordinateur</button><h2>Choisis la carte</h2>${choixCartes(g.monde)}<div class="durees">${Object.entries(G.DUREES).map(([v, m]) => `<button data-v="${v}" class="${+v === g.but ? 'actif' : ''}">${m}<small>${v} points</small></button>`).join('')}</div><button class="fort" id="go" ${g.monde ? '' : 'disabled'}>${g.monde ? 'Commencer la partie' : 'Choisis d\'abord une carte'}</button><a href="/tuto" target="_blank">Apprendre à jouer (s'ouvre à part)</a>${REGLES}`;
   menu.querySelectorAll('[data-monde]').forEach(b => b.onclick = () => son('choix') || env({ t: 'monde', v: b.dataset.monde }));
   $('#bot').onclick = () => env({ t: 'bot' }); $('#go').onclick = () => env({ t: 'lancer' });
   menu.querySelectorAll('[data-j]').forEach(b => b.onclick = () => env({ t: 'retirer', j: +b.dataset.j })); menu.querySelectorAll('[data-v]').forEach(b => b.onclick = () => env({ t: 'but', v: b.dataset.v }));

@@ -28,6 +28,9 @@ Il faut Node.js 22 ou plus récent : `npm install`, puis `npm run dev`, et ouvre
 | `public/table.js`, `public/ecran.html` | Le grand écran |
 | `public/commande.js`, `public/jouer.html` | Le téléphone |
 | `public/local.html` | Le mode un seul écran |
+| `public/lecon.js`, `public/tuto.html` | Le tutoriel : les étapes et leurs textes |
+| `public/tuto.js` | Le moteur du tutoriel |
+| `public/eveil.js` | Empêche l'écran de s'éteindre |
 | `src/index.js` | Le serveur |
 
 Si tu changes la structure d'une partie sauvegardée, augmente `VERSION` dans `public/jeu.js`.
