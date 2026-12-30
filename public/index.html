@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuagine</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+ #fond { position: fixed; inset: 0; } #fond::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #2b2470c0, #2b247030 48%, transparent 66%); } 
+main { position: relative; min-height: 100vh; max-width: 560px; padding: 6vh 20px 24px; display: grid; gap: 16px; align-content: center; margin-left: clamp(0px, 6vw, 110px); }
+h1 { font-size: clamp(54px, 11vw, 104px); line-height: .82; }
+section { display: grid; gap: 10px; } form { display: flex; gap: 8px; } #code { text-transform: uppercase; letter-spacing: .25em; font-weight: 800; }
+</style>
+</head>
+<body>
+<div id="fond" aria-hidden="true"></div>
+<main>
+  <h1>Nuagine</h1>
+  <section class="panneau"><p>Bâtis tes refuges sur un archipel volant, commerce et tends tes passerelles. De 2 à 6 joueurs, humains ou non.</p>
+    <button class="fort" id="creer">Jouer avec la TV et les téléphones</button><a href="/local" style="display:contents"><button>Jouer sur cet écran</button></a></section>
+  <section class="panneau"><b>Rejoindre une partie</b><form id="f"><input id="code" maxlength="4" placeholder="CODE" aria-label="Code de la partie" autocomplete="off" required pattern="[A-Za-z]{4}"><button>Rejoindre</button></form><p id="err" role="alert"></p></section>
+</main>
+<script type="module">
+import { $ } from '/commun.js';
+import { creerCarteVue } from '/dessin.js';
+import { creerEffets } from '/effets.js';
+import { nouvellePartie, nouveauJoueur, lancer, jouerBot } from '/jeu.js';
+const g = nouvellePartie(); for (let i = 0; i < 4; i++) nouveauJoueur(g, { bot: true }); g.monde = 'nuee'; lancer(g); for (let i = 0; i < 24; i++) jouerBot(g); creerCarteVue($('#fond'))(g); $('#fond svg').setAttribute('preserveAspectRatio', 'xMidYMid slice'); creerEffets($('#fond'), { ambiance: true, couvre: true }).regarder(g);
+$('#creer').onclick = async () => {
+  $('#creer').disabled = true;
+  try { const r = await fetch('/api/partie', { method: 'POST' }); if (!r.ok) throw 0; location.href = '/ecran?c=' + (await r.json()).code; }
+  catch { $('#err').textContent = "La partie n'a pas pu être créée. Réessaie dans un instant."; $('#creer').disabled = false; }
+};
+$('#f').onsubmit = e => { e.preventDefault(); location.href = '/jouer?c=' + $('#code').value.toUpperCase(); };
+</script>
+</body>
+</html>

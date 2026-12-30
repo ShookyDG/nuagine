@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nuagine · Joueur</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+#app { max-width: 520px; margin: 0 auto; padding: 10px 10px calc(80px + env(safe-area-inset-bottom)); display: grid; gap: 12px; } #app h1 { font-size: 46px; padding-top: 12px; }
+.fenetre { overflow: auto; border-radius: 12px; position: relative; aspect-ratio: 1000 / 720; background: #8fd3f4; } .fenetre > div { width: 100%; } .fenetre.zoom > div { width: 190%; } .outils { display: flex; justify-content: space-between; align-items: start; } .outils button { min-height: 44px; } .outils .son { position: relative; right: auto; bottom: auto; z-index: 15; } .outils .son .panneau { position: absolute; left: 0; top: 54px; }
+.maisons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .maisons button { display: grid; justify-items: center; font-size: 14px; padding: 8px 2px; } .maisons .blason { font-size: 24px; } .salon li { display: flex; align-items: center; gap: 10px; padding: 5px 0; } .salon li b { flex: 1; } .salon li button { min-height: 40px; padding: 4px 12px; } .durees { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .durees small { display: block; font-weight: 400; } .pile { display: grid; gap: 12px; }
+</style>
+</head>
+<body>
+<div id="app"><div id="menu" class="pile"></div><div id="jeu" class="pile" hidden><div class="fenetre"><div id="carte"></div></div><div class="outils"><button class="loupe">Agrandir la carte</button></div><div class="commande" id="panneau"></div><div id="regles"></div></div></div><div id="toi" class="annonce" style="--c:#ffc94d;position:fixed" hidden><b>À toi de jouer !</b></div><div id="msg" role="alert" hidden></div>
+<script type="module">
+import * as G from '/jeu.js';
+import { $, esc, codeURL, connecter } from '/commun.js';
+import { blason, creerCarteVue, choixCartes } from '/dessin.js';
+import { creerEffets } from '/effets.js';
+import { son, reglagesSon } from '/son.js';
+import { creerCommande, REGLES } from '/commande.js';
+const code = codeURL(), menu = $('#menu'); if (code.length !== 4) location.replace('/');
+let jeton; try { jeton = localStorage.getItem('jeton'); } catch { /* stockage bloqué */ }
+if (!jeton) { jeton = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem('jeton', jeton); } catch { /* idem */ } }
+let g = null, mai = -1, inscrit = false, prises = [], attente;
+const alerte = (t, reste) => { const e = $('#msg'); e.textContent = t; e.hidden = false; clearTimeout(attente); if (!reste) attente = setTimeout(() => e.hidden = true, 2500); };
+const env = connecter(code, {
+  ouvert: () => env({ t: 'rejoindre', jeton }),
+  etat: o => { if (o) $('#msg').hidden = true; else alerte('Connexion perdue, on réessaie…', true); },
+  recu: m => {
+    if (m.t === 'erreur') return alerte(m.m);
+    if (m.t === 'absente') { menu.innerHTML = '<h1>Partie introuvable</h1><p>Vérifie le code sur le grand écran.</p><a href="/">Entrer un autre code</a>'; return; }
+    if (m.t === 'inconnu') { inscrit = true; return inscription(); }
+    prises = m.g.joueurs.map(p => p.mai);
+    if (m.g.moi < 0) { if (inscrit) inscription(); return; }
+    const avant = g; g = m.g; const salon = g.phase === 'salon'; menu.hidden = !salon; $('#jeu').hidden = salon;
+    if (salon) return attendre(); commande.maj(g); effets.jouer(avant, g);
+    if (avant && g.tour === g.moi && avant.tour !== g.moi) { navigator.vibrate?.([40, 60, 90]); scrollTo(0, 0); const a = $('#toi'); a.hidden = true; void a.offsetWidth; a.hidden = false; setTimeout(() => a.hidden = true, 1800); }
+    const o = g.offre && !avant?.offre && g.tour !== g.moi && g.offre.veut.every((n, i) => g.joueurs[g.moi].res[i] >= n), jeter = g.doit[g.moi] && !avant?.doit?.[g.moi]; if (o || jeter) { navigator.vibrate?.([60, 50, 60]); scrollTo(0, 0); }
+  },
+});
+const peindre = creerCarteVue($('#carte'), { clic: (t, v) => commande.clic(t, v) }), commande = creerCommande({ panneau: $('#panneau'), envoyer: env, peindre });
+const effets = creerEffets($('#carte'), { telephone: true }); reglagesSon(); $('.outils').prepend($('.son'));
+$('#regles').innerHTML = REGLES;
+$('.loupe').onclick = e => { const f = $('.fenetre'), z = f.classList.toggle('zoom'); e.target.textContent = z ? 'Voir toute la carte' : 'Agrandir la carte'; if (z) f.scrollTo(f.clientWidth / 2, f.clientHeight / 2); };
+function inscription() {
+  const nom = $('#nom')?.value || '', focus = document.activeElement?.id === 'nom'; if (mai < 0 || prises.includes(mai)) mai = G.EQUIPAGES.findIndex((_, i) => !prises.includes(i));
+  menu.innerHTML = `<h1>Qui monte à bord ?</h1><input id="nom" maxlength="12" placeholder="Ton prénom" aria-label="Ton prénom" autocomplete="off" value="${esc(nom)}"><div class="maisons">${G.EQUIPAGES.map((m, i) => `<button data-i="${i}" class="${i === mai ? 'actif' : ''}" ${prises.includes(i) ? 'disabled' : ''}>${blason(i)}${m.n}</button>`).join('')}</div><button class="fort" id="ok">Embarquer</button>${REGLES}`;
+  if (focus) $('#nom').focus();
+  menu.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { mai = +b.dataset.i; inscription(); });
+  $('#ok').onclick = () => { const n = $('#nom').value.trim(); if (!n) { alerte('Écris ton prénom'); return $('#nom').focus(); } env({ t: 'rejoindre', jeton, nom: n, mai }); };
+}
+function attendre() {
+  menu.innerHTML = `<h1>L'équipage se forme</h1><ul class="panneau salon">${g.joueurs.map((p, i) => `<li>${blason(p.mai)}<b>${esc(p.nom)}</b>${p.bot ? `<button data-j="${i}">Retirer</button>` : ''}</li>`).join('')}</ul><button id="bot" ${g.joueurs.length >= 6 ? 'disabled' : ''}>Ajouter un adversaire ordinateur</button><h2>Choisis la carte</h2>${choixCartes(g.monde)}<div class="durees">${Object.entries(G.DUREES).map(([v, m]) => `<button data-v="${v}" class="${+v === g.but ? 'actif' : ''}">${m}<small>${v} points</small></button>`).join('')}</div><button class="fort" id="go" ${g.monde ? '' : 'disabled'}>${g.monde ? 'Commencer la partie' : 'Choisis d\'abord une carte'}</button>${REGLES}`;
+  menu.querySelectorAll('[data-monde]').forEach(b => b.onclick = () => son('choix') || env({ t: 'monde', v: b.dataset.monde }));
+  $('#bot').onclick = () => env({ t: 'bot' }); $('#go').onclick = () => env({ t: 'lancer' });
+  menu.querySelectorAll('[data-j]').forEach(b => b.onclick = () => env({ t: 'retirer', j: +b.dataset.j })); menu.querySelectorAll('[data-v]').forEach(b => b.onclick = () => env({ t: 'but', v: b.dataset.v }));
+}
+</script>
+</body>
+</html>

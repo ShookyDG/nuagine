@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuagine · Grand écran</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+#salon { min-height: 100vh; font-size: clamp(16px, 2.6vh, 30px); display: grid; grid-template-columns: auto minmax(0, 560px); gap: 2.5vh 4vw; align-items: center; justify-content: center; padding: 3vh 4vw; }
+#salon h1 { font-size: clamp(40px, 7vh, 90px); } .cartes-tv { grid-column: 1 / -1; } .cartes-tv .mondes { grid-template-columns: repeat(4, 1fr); } .cartes-tv .monde { font-size: clamp(13px, 1.9vh, 22px); } .cartes-tv .monde svg { height: 21vh; } .qr { background: #fff; padding: 20px; border-radius: 22px; width: min(34vw, 46vh); } .qr svg { display: block; width: 100%; height: auto; } .gros { font-size: 3em; font-weight: 800; letter-spacing: .18em; color: var(--or); line-height: 1.1; }
+#salon > div:nth-child(2) { display: grid; gap: 1.4vh; } #salon ul { display: grid; grid-template-columns: 1fr 1fr; font-size: .85em; } #salon ul small { display: none; } #salon li { display: flex; align-items: center; gap: 12px; padding: 5px 0; } @media (max-width: 760px) { #salon { grid-template-columns: 1fr; } .qr { width: 70vw; } .cartes-tv .mondes { grid-template-columns: 1fr 1fr; } .cartes-tv .monde { font-size: 14px; } .cartes-tv .monde svg { height: auto; } }
+</style>
+</head>
+<body>
+<div id="salon"></div>
+<div class="table" id="table" hidden><div class="bandeau" id="bandeau"></div><div class="zone"><div class="c" id="carte"></div><div class="pancarte" id="pancarte" hidden></div></div><aside class="cote"><ul class="seigneurs" id="seigneurs"></ul><ul class="chronique" id="chronique"></ul></aside></div>
+<div id="msg" role="alert" hidden></div>
+<script type="module">
+import { $, esc, codeURL, connecter } from '/commun.js';
+import { blason, choixCartes } from '/dessin.js';
+import { creerTable } from '/table.js';
+import { reglagesSon } from '/son.js';
+import qrcode from '/qrcode.mjs';
+const code = codeURL(), lien = `${location.origin}/jouer?c=${code}`; if (code.length !== 4) location.replace('/');
+const table = creerTable({ carte: $('#carte'), seigneurs: $('#seigneurs'), chronique: $('#chronique'), bandeau: $('#bandeau'), pancarte: $('#pancarte') });
+reglagesSon({ musique: true, pleinEcran: true });
+const q = qrcode(0, 'M'); q.addData(lien); q.make();
+connecter(code, {
+  etat: o => { $('#msg').hidden = o; $('#msg').textContent = 'Connexion perdue, on réessaie…'; },
+  recu: ({ t, g }) => {
+    if (t === 'absente') { $('#salon').innerHTML = '<div></div><div><h1>Partie introuvable</h1><a href="/">Retour à l\'accueil</a></div>'; return; }
+    if (t !== 'etat') return; const salon = g.phase === 'salon'; $('#salon').hidden = !salon; $('#table').hidden = salon;
+    if (!salon) return table(g);
+    $('#salon').innerHTML = `<div class="qr">${q.createSvgTag({ scalable: true, margin: 0 })}</div><div><h1>Nuagine</h1><p>Scannez avec vos téléphones, ou allez sur <b>${esc(location.host)}</b> et entrez</p><div class="gros">${code}</div><ul>${g.joueurs.map(p => `<li>${blason(p.mai)}<b>${esc(p.nom)}</b>${p.bot ? '<small>ordinateur</small>' : ''}</li>`).join('') || '<li class="doux">En attente des équipages…</li>'}</ul></div><div class="cartes-tv">${choixCartes(g.monde, 'div')}</div>`;
+  },
+});
+try { navigator.wakeLock?.request('screen').catch(() => {}); } catch { /* écran non verrouillable */ }
+</script>
+</body>
+</html>
